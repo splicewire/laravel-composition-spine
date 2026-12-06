@@ -22,12 +22,31 @@ final class ResolvedSteering
      *                                       never read. The moment this tier knows what a finetune is,
      *                                       video and image start negotiating with it.
      */
+    /**
+     * @param  list<string>|null  $unregistered  axes the contributions named that the
+     *                                           {@see SteeringAxisCatalog} does not declare; null when
+     *                                           no catalog was consulted. A report, not part of the
+     *                                           fingerprint: it describes the vocabulary, not the take.
+     */
     public function __construct(
         private array $survivors = [],
         private array $dials = [],
         ?JsonPathScope $scope = null,
+        private ?array $unregistered = null,
     ) {
         $this->scope = $scope ?? new JsonPathScope;
+    }
+
+    /**
+     * Every axis the resolved contributions named that the catalog does not declare, in first-named
+     * order, including axes whose contributions did not survive. Null means nothing was checked (no
+     * catalog bound); an empty list means everything was checked and declared.
+     *
+     * @return list<string>|null
+     */
+    public function unregisteredAxes(): ?array
+    {
+        return $this->unregistered;
     }
 
     /**
@@ -38,7 +57,7 @@ final class ResolvedSteering
      */
     public function withDials(array $dials): self
     {
-        return new self($this->survivors, $dials, $this->scope);
+        return new self($this->survivors, $dials, $this->scope, $this->unregistered);
     }
 
     /**

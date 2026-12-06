@@ -1,6 +1,8 @@
 <?php
 
 use Splicewire\Composition\Steering\ResolvedSteering;
+use Splicewire\Composition\Steering\SteeringAxis;
+use Splicewire\Composition\Steering\SteeringAxisCatalog;
 use Splicewire\Composition\Steering\SteeringContribution;
 use Splicewire\Composition\Steering\SteeringResolver;
 
@@ -217,4 +219,67 @@ it('resolves an empty declaration to an empty set rather than raising', function
     expect($resolved->all())->toBe([])
         ->and($resolved->effective())->toBe([])
         ->and($resolved->fingerprint())->toBe(['axes' => []]);
+});
+
+/** A catalog that declares exactly the axes it is handed — the spine's contract, with no popcorn behind it. */
+function catalogOf(string ...$axes): SteeringAxisCatalog
+{
+    return new class($axes) implements SteeringAxisCatalog
+    {
+        /** @param  list<string>  $axes */
+        public function __construct(private array $axes) {}
+
+        public function has(string $axis): bool
+        {
+            return in_array($axis, $this->axes, true);
+        }
+
+        public function entry(string $axis): ?SteeringAxis
+        {
+            return $this->has($axis) ? new SteeringAxis($axis, "steering-axis/{$axis}/1", 'test') : null;
+        }
+    };
+}
+
+it('reports nothing, and says it checked nothing, when no catalog is bound', function () {
+    expect((new SteeringResolver)->resolve([contribution('vocal-identity', 'me')])->unregisteredAxes())->toBeNull();
+});
+
+it('reports every axis the catalog does not declare, survivors or not, without changing the fold', function () {
+    $contributions = [
+        contribution('image.palette', 'house-palette'),
+        contribution('image.bogus', 'song-bogus'),
+        contribution('image.bogus', 'album-bogus'),
+        contribution('angle-written-by-prose', 'p'),
+    ];
+
+    $checked = (new SteeringResolver(catalogOf('image.palette')))->resolve($contributions);
+    $unchecked = (new SteeringResolver)->resolve($contributions);
+
+    expect($checked->unregisteredAxes())->toBe(['image.bogus', 'angle-written-by-prose'])
+        ->and(keysOf($checked->all()))->toBe(keysOf($unchecked->all()))
+        ->and($checked->fingerprint())->toBe($unchecked->fingerprint());
+});
+
+it('reports an empty list when every named axis is declared', function () {
+    $resolved = (new SteeringResolver(catalogOf('image.palette', 'music.mood')))->resolve([
+        contribution('music.mood', 'wistful'),
+        contribution('image.palette', 'dusk'),
+    ]);
+
+    expect($resolved->unregisteredAxes())->toBe([])
+        ->and($resolved->withDials(['finetune' => 'ft'])->unregisteredAxes())->toBe([]);
+});
+
+it('consults the container binding when it is constructed with new', function () {
+    app()->instance(SteeringAxisCatalog::class, catalogOf('music.mood'));
+
+    try {
+        expect((new SteeringResolver)->resolve([contribution('music.mood', 'a'), contribution('music.bogus', 'b')])
+            ->unregisteredAxes())->toBe(['music.bogus']);
+    } finally {
+        app()->offsetUnset(SteeringAxisCatalog::class);
+    }
+
+    expect(app()->bound(SteeringAxisCatalog::class))->toBeFalse();
 });
