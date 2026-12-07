@@ -15,6 +15,7 @@ use Splicewire\Composition\Attributes\BeatKind;
 use Splicewire\Composition\Attributes\Cache;
 use Splicewire\Composition\Attributes\EmbedPalette;
 use Splicewire\Composition\Attributes\Generate;
+use Splicewire\Composition\Attributes\Groundedness;
 use Splicewire\Composition\Attributes\MaxDepth;
 use Splicewire\Composition\Attributes\Pause;
 use Splicewire\Composition\Attributes\Polish;
@@ -28,7 +29,7 @@ use Splicewire\Grounding\Attributes\Grounding;
 
 /**
  * Projects the composition generation attributes (`#[Beat]`, `#[Ground]`,
- * `#[Generate]`, `#[Prose]`, `#[Pause]`, `#[Polish]`, `#[Cache]`, `#[Repeat]`,
+ * `#[Generate]`, `#[Prose]`, `#[Pause]`, `#[Groundedness]`, `#[Polish]`, `#[Cache]`, `#[Repeat]`,
  * `#[MaxDepth]`) onto a property schema as the corresponding `x-splice-*` vendor keywords
  * ({@see self::bindings()} is the single declaration site). The
  * interpreter reads these keywords — never the PHP attributes — so any schema
@@ -213,6 +214,21 @@ class GenerationAttributesStrategy implements SchemaStrategy
                     accessor: 'pause',
                     source: ValueSource::Boolean,
                     description: 'Marks the beat a pause checkpoint (HITL): the interpreter yields its cell for review and does not expand its children until approved.',
+                )],
+            ),
+            new AttributeBinding(
+                Groundedness::class,
+                function (Groundedness $attr, KeywordVocabulary $vocab, array $schema): array {
+                    $schema[$vocab->groundedness()] = $attr->keyword();
+
+                    return $schema;
+                },
+                [new KeywordDescriptor(
+                    accessor: 'groundedness',
+                    source: ValueSource::Object_,
+                    description: 'A groundedness threshold (provisional name): after the beat expands, a `composition.check` capability scores its block from 0 to 1; below `min`, and with the node path not approved, the node is held for review and its children are not drained. `check` names the check capability; without it the default check scores the block.',
+                    sourceClass: Groundedness::class,
+                    tsType: 'GroundednessThreshold',
                 )],
             ),
             new AttributeBinding(

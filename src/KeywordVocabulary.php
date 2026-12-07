@@ -119,6 +119,11 @@ class KeywordVocabulary
         return $this->engine('grounding');
     }
 
+    public function groundedness(): string
+    {
+        return $this->engine('groundedness');
+    }
+
     public function maxDepth(): string
     {
         return $this->engine('max-depth');
